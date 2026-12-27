@@ -18,6 +18,8 @@ Designed for systematic trading engines and execution routers that need to publi
 - **Execution Hygiene Aggregation (`compute_execution_hygiene`)**: Computes maker fill ratio, average MAE/MFE (in basis points), post-entry adverse drift, and bucketed fill counts (to prevent exact tape-matching against public DEX/CEX feeds).
 - **Deterministic Ticker Anonymization (`anonymize_baskets`)**: Maps raw symbols (`BTC-PERP`, `ETH-PERP`, ...) to Excel-style anonymized asset aliases (`Asset_A` .. `Asset_Z`, `Asset_AA`, ...) while preserving persistent cross-day symbol mappings.
 - **Pre-Commitment SHA-256 Attestation (`compute_attestation_sha256`)**: Produces a canonical, deterministic SHA-256 digest over raw ledger records + secret `LEDGER_SALT`.
+- **One-Line Auditor CLI (`clearer-trade verify`)**: Verifies `ledger.json` + `--salt` against a published `telemetry.json` payload (schema checks, zero-leakage invariants, and constant-time SHA-256 digest verification).
+- **Zero-Dependency MCP Server (`clearer-trade-mcp`)**: Minimal stdio JSON-RPC 2.0 server exposing attestation verification, payload validation/building, forensic audits, and TWR summaries to AI agents.
 - **End-to-End Contract Builder & Validator (`build_telemetry_payload`, `validate_telemetry_payload`)**: Builds and validates payloads against the `clearer.trade` `v1.0.0` schema (including optional `risk_profile` and `regime_breakdown` sections), enforcing `T+24h` publication delay invariants, finite numeric bounds, and zero `0x...` wallet address leakage.
 - **Post-Trade Execution Diagnostics (`run_forensic_audit`)**: Decomposes fills into a **True PnL Waterfall** (gross PnL, taker fee bleed, maker rebates, builder fees, funding drag), computes **directional post-fill markout** (`+1m`, `+5m`, `+15m`), detects **behavioral leaks** (hold-time/baghold asymmetry, post-loss revenge sizing, crowded funding alignment), and assigns deterministic execution grades.
 
@@ -64,6 +66,45 @@ payload = build_telemetry_payload(
     decorrelation_cohort="tokyo-systematic-v1",
 )
 ```
+
+---
+
+## CLI Verification (Auditors)
+
+Verify a published `telemetry.json` against the underlying `ledger.json` and shared salt in one line:
+
+```bash
+clearer-trade verify ledger.json telemetry.json --salt "$LEDGER_SALT"
+```
+
+Flags:
+- `--salt` (optional if `LEDGER_SALT` is set in the environment)
+- `--json` for machine-readable output
+- `--no-strict-anonymization` when verifying internal/client reports with raw symbols
+
+You can also invoke it via `python -m clearer_trade verify ...`.
+
+## MCP Server & Agent Skill
+
+Launch the zero-dependency stdio MCP server:
+
+```bash
+clearer-trade-mcp
+```
+
+Example MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "clearer-trade": {
+      "command": "clearer-trade-mcp"
+    }
+  }
+}
+```
+
+Exposed tools: `verify_attestation`, `validate_telemetry_payload`, `build_telemetry_payload`, `run_forensic_audit`, and `compute_twr_summary`. Registry manifest: [server.json](server.json). Agent skill definition: [skills/clearer-trade/SKILL.md](skills/clearer-trade/SKILL.md).
 
 ---
 

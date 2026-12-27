@@ -37,12 +37,15 @@ Array of `{ date: 'YYYY-MM-DD', twr_index: number, daily_return_pct: number }`:
 ### `anonymized_baskets`
 Array of `{ asset_alias: 'Asset_A' | 'Asset_B' | ..., fill_share_pct: number, avg_mae_bps: number }`.
 
-## 3. Python Package (`clearer_trade`)
+## 3. Python Package (`clearer_trade`), CLI & MCP Server
 Installable via `pyproject.toml` (`clearer-trade`):
 - `compute_attestation_sha256(raw_records, salt)`
+- `verify_attestation(raw_records, salt, expected)`
 - `compute_twr_series(daily_records, base=100.0)`
 - `compute_execution_hygiene(fills, bucket_size=50)`
 - `anonymize_baskets(fills, symbol_map=None)`
+- CLI: `clearer-trade verify ledger.json telemetry.json --salt "$LEDGER_SALT"`
+- MCP Server (stdio JSON-RPC 2.0): `clearer-trade-mcp` (see `server.json` and `skills/clearer-trade/SKILL.md`)
 
 ## 4. Frontend Client Routes
 - `/` — Local CSV Audit Dashboard with side-by-side `Execution Benchmark Comparison` against `NEXT_PUBLIC_TELEMETRY_URL` (fallback `/sample-telemetry.json`) and `Automated Gateway / B2B Spec` modal.

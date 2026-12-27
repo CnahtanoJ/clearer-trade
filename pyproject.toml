@@ -10,7 +10,7 @@ readme = 'README.md'
 requires-python = '>=3.11'
 license = {text = 'MIT'}
 dependencies = []
-keywords = ['trading', 'telemetry', 'execution', 'analytics', 'twr', 'mae', 'mfe']
+keywords = ['trading', 'telemetry', 'execution', 'analytics', 'hyperliquid', 'execution-audit', 'markout', 'funding-drag', 'twr', 'mae', 'mfe']
 classifiers = [
     'Development Status :: 4 - Beta',
     'Intended Audience :: Developers',
@@ -22,6 +22,10 @@ classifiers = [
     'Topic :: Office/Business :: Financial :: Investment',
     'Typing :: Typed',
 ]
+
+[project.scripts]
+clearer-trade = 'clearer_trade.cli:main'
+clearer-trade-mcp = 'clearer_trade.mcp_server:main'
 
 [project.urls]
 Homepage = 'https://clearer.trade'
