@@ -145,6 +145,67 @@
           }
         }
       }
+    },
+    "risk_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_drawdown_pct",
+        "worst_month_pct",
+        "worst_week_pct",
+        "flat_or_negative_weeks_pct"
+      ],
+      "properties": {
+        "max_drawdown_pct": {
+          "type": "number",
+          "maximum": 0
+        },
+        "worst_month_pct": {
+          "type": "number"
+        },
+        "worst_week_pct": {
+          "type": "number"
+        },
+        "flat_or_negative_weeks_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "regime_breakdown": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regime",
+          "period_share_pct",
+          "return_pct",
+          "maker_fill_ratio"
+        ],
+        "properties": {
+          "regime": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "period_share_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "return_pct": {
+            "type": "number"
+          },
+          "maker_fill_ratio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
     }
   }
 }

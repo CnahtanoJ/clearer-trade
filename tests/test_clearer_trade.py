@@ -58,7 +58,8 @@ class TestClearerTradeTelemetry(unittest.TestCase):
     def test_sample_telemetry_matches_schema_contract(self) -> None:
         schema = json.loads(Path('telemetry.schema.json').read_text(encoding='utf-8'))
         sample = json.loads(Path('examples/sample-telemetry.json').read_text(encoding='utf-8'))
-        self.assertEqual(set(sample.keys()), set(schema['required']))
+        self.assertTrue(set(schema['required']).issubset(sample.keys()))
+        self.assertTrue(set(sample.keys()).issubset(schema['properties'].keys()))
         self.assertEqual(sample['meta']['schema_version'], '1.0.0')
         self.assertRegex(sample['meta']['attestation_sha256'], r'^[a-f0-9]{64}$')
         self.assertIsNone(re.search(r'0x[a-fA-F0-9]{10,}', json.dumps(sample)))
@@ -203,7 +204,7 @@ class TestClearerTradeTelemetry(unittest.TestCase):
         self.assertEqual([pt['date'] for pt in curve], ['2026-11-15', '2026-11-16'])
 
     def test_build_and_validate_telemetry_payload(self) -> None:
-        self.assertEqual(clearer_trade.__version__, '0.1.0')
+        self.assertEqual(clearer_trade.__version__, '0.2.0')
         payload = build_telemetry_payload(
             node_id='clear-alpha-ref-01',
             daily_records=[{'date': '2026-11-15T00:00:00Z', 'daily_return_pct': 0.5}],

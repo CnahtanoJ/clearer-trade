@@ -306,8 +306,13 @@ def validate_telemetry_payload(
 ) -> None:
     '''Validate a telemetry payload against the clearer.trade v1.0.0 zero-leakage schema contract.'''
     required_top = {'meta', 'equity_curve', 'execution_hygiene', 'anonymized_baskets'}
-    if set(payload.keys()) != required_top:
-        raise ValueError(f'Payload keys must be exactly {sorted(required_top)}')
+    optional_top = {'risk_profile', 'regime_breakdown'}
+    keys = set(payload.keys())
+    if not required_top.issubset(keys):
+        raise ValueError(f'Missing required payload keys: {sorted(required_top - keys)}')
+    unknown = keys - required_top - optional_top
+    if unknown:
+        raise ValueError(f'Unexpected payload keys: {sorted(unknown)}')
 
     if _HEX_ADDRESS_RE.search(json.dumps(payload, allow_nan=False, default=str)):
         raise ValueError('Potential wallet/address leak (0x...) detected in telemetry payload')
@@ -357,6 +362,32 @@ def validate_telemetry_payload(
             raise ValueError('anonymized_baskets.fill_share_pct must be in [0, 100]')
         if float(basket['avg_mae_bps']) < 0:
             raise ValueError('anonymized_baskets.avg_mae_bps must be >= 0')
+
+    if 'risk_profile' in payload:
+        rp = payload['risk_profile']
+        if not isinstance(rp, Mapping):
+            raise ValueError('risk_profile must be a mapping')
+        for req in ('max_drawdown_pct', 'worst_month_pct', 'worst_week_pct', 'flat_or_negative_weeks_pct'):
+            if req not in rp:
+                raise ValueError(f'risk_profile missing required field: {req}')
+        if float(rp['max_drawdown_pct']) > 0:
+            raise ValueError('risk_profile.max_drawdown_pct must be <= 0')
+        if not (0.0 <= float(rp['flat_or_negative_weeks_pct']) <= 100.0):
+            raise ValueError('risk_profile.flat_or_negative_weeks_pct must be in [0, 100]')
+
+    if 'regime_breakdown' in payload:
+        rb = payload['regime_breakdown']
+        if not isinstance(rb, Sequence) or isinstance(rb, (str, bytes)) or len(rb) == 0:
+            raise ValueError('regime_breakdown must be a non-empty list')
+        for row in rb:
+            if not isinstance(row, Mapping):
+                raise ValueError('regime_breakdown entries must be mappings')
+            if not str(row.get('regime') or '').strip():
+                raise ValueError('regime_breakdown.regime must be a non-empty string')
+            if not (0.0 <= float(row['period_share_pct']) <= 100.0):
+                raise ValueError('regime_breakdown.period_share_pct must be in [0, 100]')
+            if not (0.0 <= float(row['maker_fill_ratio']) <= 1.0):
+                raise ValueError('regime_breakdown.maker_fill_ratio must be in [0, 1]')
 
 
 def build_telemetry_payload(

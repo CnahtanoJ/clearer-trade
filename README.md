@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB.svg)](https://www.python.org/)
 
-`clearer-trade` is a lightweight, zero-dependency Python library for transforming raw trading ledgers and execution fills into **zero-leakage, SHA-256 attested post-trade telemetry payloads** (`v1.0.0` contract).
+`clearer-trade` is a lightweight, zero-dependency Python library for transforming raw trading ledgers and execution fills into **zero-leakage, SHA-256 attested post-trade telemetry payloads** (`v1.0.0` schema contract) and running **forensic execution dyno audits** (PnL waterfall, post-fill markout, behavioral leak diagnostics, and deterministic grading).
 
 Designed for systematic trading engines and execution routers that need to publish verifiable execution quality and Time-Weighted Return (TWR) benchmarks without exposing alpha signals, wallet addresses, raw tickers, or capital sizing.
 
@@ -18,7 +18,8 @@ Designed for systematic trading engines and execution routers that need to publi
 - **Execution Hygiene Aggregation (`compute_execution_hygiene`)**: Computes maker fill ratio, average MAE/MFE (in basis points), post-entry adverse drift, and bucketed fill counts (to prevent exact tape-matching against public DEX/CEX feeds).
 - **Deterministic Ticker Anonymization (`anonymize_baskets`)**: Maps raw symbols (`BTC-PERP`, `ETH-PERP`, ...) to Excel-style anonymized asset aliases (`Asset_A` .. `Asset_Z`, `Asset_AA`, ...) while preserving persistent cross-day symbol mappings.
 - **Pre-Commitment SHA-256 Attestation (`compute_attestation_sha256`)**: Produces a canonical, deterministic SHA-256 digest over raw ledger records + secret `LEDGER_SALT`.
-- **End-to-End Contract Builder & Validator (`build_telemetry_payload`, `validate_telemetry_payload`)**: Builds and validates payloads against the `clearer.trade` `v1.0.0` schema, enforcing `T+24h` publication delay invariants, finite numeric bounds, and zero `0x...` wallet address leakage.
+- **End-to-End Contract Builder & Validator (`build_telemetry_payload`, `validate_telemetry_payload`)**: Builds and validates payloads against the `clearer.trade` `v1.0.0` schema (including optional `risk_profile` and `regime_breakdown` sections), enforcing `T+24h` publication delay invariants, finite numeric bounds, and zero `0x...` wallet address leakage.
+- **Forensic Execution Dyno Suite (`run_forensic_audit`)**: Decomposes fills into a **True PnL Waterfall** (gross PnL, taker fee bleed, maker rebates, builder fees, funding drag), computes **directional post-fill markout** (`+1m`, `+5m`, `+15m`), detects **behavioral leaks** (hold-time/baghold asymmetry, post-loss revenge sizing, crowded funding alignment), and assigns deterministic dyno grades.
 
 ---
 
@@ -68,14 +69,26 @@ payload = build_telemetry_payload(
 
 ## API Reference
 
+### Telemetry & Attestation
+
 - **`build_telemetry_payload(*, node_id, daily_records, fills, salt, anonymize_symbols=True, ...)`**: Assembles and validates a complete `v1.0.0` telemetry dictionary (`meta`, `equity_curve`, `execution_hygiene`, `anonymized_baskets`). Set `anonymize_symbols=False` to preserve raw ticker names for internal or client-specific reports.
-- **`validate_telemetry_payload(payload, *, strict_anonymization=True)`**: Validates an existing dictionary against all `v1.0.0` contract rules (raises `ValueError` on schema violations, `NaN`/`Infinity`, `< 24h` publication delay, or `0x...` address leaks).
+- **`validate_telemetry_payload(payload, *, strict_anonymization=True)`**: Validates an existing dictionary against all `v1.0.0` contract rules, including optional `risk_profile` and `regime_breakdown` fields (raises `ValueError` on schema violations, `NaN`/`Infinity`, `< 24h` publication delay, or `0x...` address leaks).
 - **`compute_twr_series(daily_records, base=100.0)`**: Accepts records with `daily_return_pct`, `nav_start`/`nav_end`/`net_flow`, or `pnl`/`capital_base` and returns a chronologically sorted TWR curve.
 - **`compute_twr_summary(equity_curve, *, periods_per_year=365)`**: Computes `trading_days`, `total_return_pct`, `max_drawdown_pct`, `annualized_sharpe`, and `annualized_sortino` from a TWR curve.
 - **`compute_execution_hygiene(fills, bucket_size=50)`**: Aggregates `maker_fill_ratio`, `avg_mae_bps`, `avg_mfe_bps`, `adverse_drift_bps`, and `total_fills_bucketed` in single-pass $O(1)$ memory (accepts generators and both `*_bps` / `*_pct` keys).
 - **`anonymize_baskets(fills, symbol_map=None, *, anonymize=True)`**: Returns `(baskets, resolved_symbol_map)` with `asset_alias` (`Asset_A`, `Asset_B`, ... by default, or raw symbols when `anonymize=False`), `fill_share_pct`, and `avg_mae_bps`.
 - **`compute_attestation_sha256(raw_records, salt)`**: Computes a streaming canonical SHA-256 hex digest over `raw_records` (supports `Decimal`, `datetime`, `date`, and standard JSON types) + `salt`.
 - **`verify_attestation(raw_records, salt, expected)`**: Constant-time verification (`hmac.compare_digest`) of `raw_records` + `salt` against a 64-char SHA-256 digest or full `telemetry.json` payload.
+
+### Forensic Dyno & Diagnostics
+
+- **`run_forensic_audit(fills, funding=None, candles_by_coin=None)`**: Runs the full forensic pipeline (waterfall, markout, hold-time decay, revenge sizing, funding alignment, and dyno grading) on raw L1 fills or normalized CSV trade rows.
+- **`compute_pnl_waterfall(fills, funding=None)`**: Reconciles `gross_strategy_pnl`, `taker_fee_bleed`, `maker_rebates`, `hourly_funding_drag`, `net_realized_pnl`, and `maker_fill_ratio`. Gracefully marks funding as unavailable when `funding=None`.
+- **`compute_post_fill_markout(fills, candles_by_coin=None, horizons_sec=(60, 300, 900))`**: Computes directional post-fill markout in bps at `+1m`, `+5m`, and `+15m`, plus `adverse_drift_bps`.
+- **`compute_hold_time_decay(fills)`**: Measures winner vs. loser hold durations and `baghold_asymmetry_ratio`.
+- **`compute_revenge_sizing(fills, window_ms=900000, spike_threshold=1.5)`**: Detects fill clusters where notional size spikes after a realized loss.
+- **`compute_funding_alignment(fills, funding=None, adverse_rate_threshold=0.0001)`**: Measures the share of entry notional opened while paying adverse funding (`crowded_notional_pct`).
+- **`grade_execution_dyno(waterfall, markout, hold_time, revenge, funding_alignment)`**: Emits deterministic leak codes (`LEAK_TAKER_SWEEP`, `LEAK_FUNDING_DRAG`, `LEAK_ADVERSE_MARKOUT`, `LEAK_REVENGE_SIZING`, `LEAK_BAGHOLD_ASYMMETRY`) and assigns an execution dyno grade.
 
 ---
 
