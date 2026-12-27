@@ -1,4 +1,4 @@
-'''clearer.trade post-trade execution auditing, telemetry, and forensic dyno primitives.'''
+'''clearer.trade post-trade execution auditing, telemetry, and execution diagnostics.'''
 
 from .diagnostics import (
     LEAK_ADVERSE_MARKOUT,

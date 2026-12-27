@@ -1,4 +1,4 @@
-'''Behavioral pathology diagnostics & deterministic Execution Dyno Grading Engine.'''
+'''Behavioral diagnostics and deterministic execution grading.'''
 
 from __future__ import annotations
 
@@ -309,7 +309,7 @@ def grade_execution_dyno(
     revenge: Mapping[str, Any],
     funding_alignment: Mapping[str, Any],
 ) -> dict[str, Any]:
-    '''Emit deterministic leak codes and assign an Execution Dyno Grade.'''
+    '''Emit deterministic leak codes and assign an execution grade.'''
     leaks: list[dict[str, Any]] = []
 
     gross = to_float(waterfall.get('gross_strategy_pnl'), 0.0)

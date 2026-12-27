@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB.svg)](https://www.python.org/)
 
-`clearer-trade` is a lightweight, zero-dependency Python library for transforming raw trading ledgers and execution fills into **zero-leakage, SHA-256 attested post-trade telemetry payloads** (`v1.0.0` schema contract) and running **forensic execution dyno audits** (PnL waterfall, post-fill markout, behavioral leak diagnostics, and deterministic grading).
+`clearer-trade` is a lightweight, zero-dependency Python library for transforming raw trading ledgers and execution fills into **zero-leakage, SHA-256 attested post-trade telemetry payloads** (`v1.0.0` schema contract) and running **post-trade execution diagnostics** (PnL waterfall, post-fill markout, behavioral leak detection, and deterministic grading).
 
 Designed for systematic trading engines and execution routers that need to publish verifiable execution quality and Time-Weighted Return (TWR) benchmarks without exposing alpha signals, wallet addresses, raw tickers, or capital sizing.
 
@@ -19,7 +19,7 @@ Designed for systematic trading engines and execution routers that need to publi
 - **Deterministic Ticker Anonymization (`anonymize_baskets`)**: Maps raw symbols (`BTC-PERP`, `ETH-PERP`, ...) to Excel-style anonymized asset aliases (`Asset_A` .. `Asset_Z`, `Asset_AA`, ...) while preserving persistent cross-day symbol mappings.
 - **Pre-Commitment SHA-256 Attestation (`compute_attestation_sha256`)**: Produces a canonical, deterministic SHA-256 digest over raw ledger records + secret `LEDGER_SALT`.
 - **End-to-End Contract Builder & Validator (`build_telemetry_payload`, `validate_telemetry_payload`)**: Builds and validates payloads against the `clearer.trade` `v1.0.0` schema (including optional `risk_profile` and `regime_breakdown` sections), enforcing `T+24h` publication delay invariants, finite numeric bounds, and zero `0x...` wallet address leakage.
-- **Forensic Execution Dyno Suite (`run_forensic_audit`)**: Decomposes fills into a **True PnL Waterfall** (gross PnL, taker fee bleed, maker rebates, builder fees, funding drag), computes **directional post-fill markout** (`+1m`, `+5m`, `+15m`), detects **behavioral leaks** (hold-time/baghold asymmetry, post-loss revenge sizing, crowded funding alignment), and assigns deterministic dyno grades.
+- **Post-Trade Execution Diagnostics (`run_forensic_audit`)**: Decomposes fills into a **True PnL Waterfall** (gross PnL, taker fee bleed, maker rebates, builder fees, funding drag), computes **directional post-fill markout** (`+1m`, `+5m`, `+15m`), detects **behavioral leaks** (hold-time/baghold asymmetry, post-loss revenge sizing, crowded funding alignment), and assigns deterministic execution grades.
 
 ---
 
@@ -80,15 +80,15 @@ payload = build_telemetry_payload(
 - **`compute_attestation_sha256(raw_records, salt)`**: Computes a streaming canonical SHA-256 hex digest over `raw_records` (supports `Decimal`, `datetime`, `date`, and standard JSON types) + `salt`.
 - **`verify_attestation(raw_records, salt, expected)`**: Constant-time verification (`hmac.compare_digest`) of `raw_records` + `salt` against a 64-char SHA-256 digest or full `telemetry.json` payload.
 
-### Forensic Dyno & Diagnostics
+### Execution Diagnostics & Attribution
 
-- **`run_forensic_audit(fills, funding=None, candles_by_coin=None)`**: Runs the full forensic pipeline (waterfall, markout, hold-time decay, revenge sizing, funding alignment, and dyno grading) on raw L1 fills or normalized CSV trade rows.
+- **`run_forensic_audit(fills, funding=None, candles_by_coin=None)`**: Runs the full diagnostic pipeline (waterfall, markout, hold-time decay, revenge sizing, funding alignment, and execution grading) on raw L1 fills or normalized CSV trade rows.
 - **`compute_pnl_waterfall(fills, funding=None)`**: Reconciles `gross_strategy_pnl`, `taker_fee_bleed`, `maker_rebates`, `hourly_funding_drag`, `net_realized_pnl`, and `maker_fill_ratio`. Gracefully marks funding as unavailable when `funding=None`.
 - **`compute_post_fill_markout(fills, candles_by_coin=None, horizons_sec=(60, 300, 900))`**: Computes directional post-fill markout in bps at `+1m`, `+5m`, and `+15m`, plus `adverse_drift_bps`.
 - **`compute_hold_time_decay(fills)`**: Measures winner vs. loser hold durations and `baghold_asymmetry_ratio`.
 - **`compute_revenge_sizing(fills, window_ms=900000, spike_threshold=1.5)`**: Detects fill clusters where notional size spikes after a realized loss.
 - **`compute_funding_alignment(fills, funding=None, adverse_rate_threshold=0.0001)`**: Measures the share of entry notional opened while paying adverse funding (`crowded_notional_pct`).
-- **`grade_execution_dyno(waterfall, markout, hold_time, revenge, funding_alignment)`**: Emits deterministic leak codes (`LEAK_TAKER_SWEEP`, `LEAK_FUNDING_DRAG`, `LEAK_ADVERSE_MARKOUT`, `LEAK_REVENGE_SIZING`, `LEAK_BAGHOLD_ASYMMETRY`) and assigns an execution dyno grade.
+- **`grade_execution_dyno(waterfall, markout, hold_time, revenge, funding_alignment)`**: Emits deterministic leak codes (`LEAK_TAKER_SWEEP`, `LEAK_FUNDING_DRAG`, `LEAK_ADVERSE_MARKOUT`, `LEAK_REVENGE_SIZING`, `LEAK_BAGHOLD_ASYMMETRY`) and assigns an execution grade.
 
 ---
 
